@@ -26,6 +26,10 @@ function showDetails(lead) {
     <h2>${lead.CompanyName}</h2>
     <p><strong>Website:</strong> <a href="${lead.Website}" target="_blank">${lead.Website}</a></p>
     <p><strong>Headquarters:</strong> ${lead.Headquarters || "N/A"}</p>
+    <p><strong>Country:</strong> ${lead.Country || "N/A"}</p>
+    <p><strong>State:</strong> ${lead.State || "N/A"}</p>
+    <p><strong>City:</strong> ${lead.City || "N/A"}</p>
+    <p><strong>Pincode:</strong> ${lead.Pincode || "N/A"}</p>
     <p><strong>Cities Served:</strong> ${lead.CitiesServed || "N/A"}</p>
     <p><strong>Industry:</strong> ${lead.Industry || "N/A"}</p>
     <p><strong>Fleet Size (if public):</strong> ${lead.FleetSizePublic || "N/A"}</p>

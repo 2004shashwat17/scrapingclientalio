@@ -54,6 +54,17 @@ LOCATION_PATTERNS = [
     re.compile(r"\boffice in\b[:\-]?\s*(?P<location>.+)", re.I),
 ]
 
+INDIAN_STATES_AND_TERRITORIES = (
+    "andhra pradesh", "arunachal pradesh", "assam", "bihar", "chhattisgarh",
+    "goa", "gujarat", "haryana", "himachal pradesh", "jharkhand", "karnataka",
+    "kerala", "madhya pradesh", "maharashtra", "manipur", "meghalaya", "mizoram",
+    "nagaland", "odisha", "punjab", "rajasthan", "sikkim", "tamil nadu",
+    "telangana", "tripura", "uttar pradesh", "uttarakhand", "west bengal",
+    "andaman and nicobar islands", "chandigarh", "dadra and nagar haveli",
+    "daman and diu", "delhi", "jammu and kashmir", "ladakh", "lakshadweep",
+    "puducherry",
+)
+
 PERSON_NAME_PATTERN = re.compile(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+){1,4}\b")
 
 SOCIAL_PATTERNS = {
@@ -473,6 +484,74 @@ def extract_location(text: str) -> str:
         if "," in line and any(char.isdigit() for char in line):
             return line[:200].strip()
     return ""
+
+
+def extract_address_components(address: str | None, country: str | None = None) -> dict[str, str]:
+    """Extract explicit location details without trying to geocode or guess a country."""
+    parts = [part.strip() for part in re.split(r"[,;\n]", address or "") if part.strip()]
+    components = {"Country": (country or "").strip(), "State": "", "City": "", "Pincode": ""}
+    if not parts:
+        return components
+
+    postal_patterns = (
+        re.compile(r"(?<!\d)[1-9]\d{5}(?!\d)"),  # India PIN
+        re.compile(r"(?<!\d)\d{5}(?:-\d{4})?(?!\d)"),  # US ZIP
+        re.compile(r"\b[A-Z]\d[A-Z][ -]?\d[A-Z]\d\b", re.I),  # Canada
+        re.compile(r"\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b", re.I),  # UK
+    )
+    postal_match = next(
+        (match for pattern in postal_patterns for match in pattern.finditer(address or "")),
+        None,
+    )
+    if postal_match:
+        components["Pincode"] = postal_match.group(0).strip()
+
+    cleaned_parts = list(parts)
+    if postal_match:
+        for index in range(len(cleaned_parts) - 1, -1, -1):
+            candidate = cleaned_parts[index]
+            if postal_match.group(0).lower() in candidate.lower():
+                cleaned_parts[index] = re.sub(
+                    re.escape(postal_match.group(0)), "", candidate, flags=re.I
+                ).strip(" ,.-")
+                if not cleaned_parts[index]:
+                    cleaned_parts.pop(index)
+                break
+
+    lowered_parts = [part.lower().strip() for part in cleaned_parts]
+    state_index = next(
+        (
+            index for index in range(len(lowered_parts) - 1, -1, -1)
+            if any(
+                re.search(rf"\b{re.escape(state)}\b", lowered_parts[index])
+                for state in INDIAN_STATES_AND_TERRITORIES
+            )
+        ),
+        None,
+    )
+    if state_index is not None:
+        components["Country"] = components["Country"] or "India"
+        state_match = next(
+            state for state in INDIAN_STATES_AND_TERRITORIES
+            if re.search(rf"\b{re.escape(state)}\b", lowered_parts[state_index])
+        )
+        state_in_address = re.search(
+            rf"\b{re.escape(state_match)}\b", cleaned_parts[state_index], re.I
+        )
+        components["State"] = state_in_address.group(0) if state_in_address else ""
+        before_state = re.sub(
+            rf"\b{re.escape(state_match)}\b", "", cleaned_parts[state_index],
+            count=1, flags=re.I,
+        ).strip(" ,.-")
+        if before_state:
+            components["City"] = before_state
+        elif state_index > 0:
+            components["City"] = cleaned_parts[state_index - 1]
+    elif postal_match and cleaned_parts:
+        # With no state marker, the locality commonly shares the postal-code segment.
+        components["City"] = cleaned_parts[-1]
+
+    return components
 
 
 def extract_person_name(text: str) -> str | None:

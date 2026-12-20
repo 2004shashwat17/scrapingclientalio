@@ -13,7 +13,11 @@ from backend.crawlers.contact_extraction import (
     infer_phone_region,
     normalize_phone,
 )
-from backend.crawlers.utils import is_blacklisted_domain, parse_domain
+from backend.crawlers.utils import (
+    extract_address_components,
+    is_blacklisted_domain,
+    parse_domain,
+)
 from backend.utils.settings import settings
 
 logger = logging.getLogger("clientalio.search")
@@ -89,7 +93,7 @@ class SearchDiscovery:
         if not search_query:
             return []
 
-        return self.scrape_google_maps(search_query, limit)
+        return self.scrape_google_maps(search_query, limit, country=country)
 
     def build_search_query(self, query: str, country: str | None = None, industry: str | None = None) -> str:
         search_query = query.strip() if query else ""
@@ -99,7 +103,9 @@ class SearchDiscovery:
             search_query = f"{search_query} {industry.strip()}".strip()
         return search_query
 
-    def scrape_google_maps(self, search_query: str, limit: int) -> List[dict]:
+    def scrape_google_maps(
+        self, search_query: str, limit: int, country: str | None = None
+    ) -> List[dict]:
         businesses: list[dict] = []
 
         session = self._session
@@ -139,7 +145,9 @@ class SearchDiscovery:
                 print("Processing business detail", index, "of", len(place_urls), place_url)
                 # One page reused for every place, paced to look human.
                 session.throttle()
-                business = self._extract_business_from_place_url(session, place_url)
+                business = self._extract_business_from_place_url(
+                    session, place_url, country=country
+                )
                 if not business:
                     continue
                 website = business.get("Website") or ""
@@ -219,7 +227,9 @@ class SearchDiscovery:
             pass
         return None
 
-    def _extract_business_from_place_url(self, session, place_url: str) -> dict | None:
+    def _extract_business_from_place_url(
+        self, session, place_url: str, country: str | None = None
+    ) -> dict | None:
         # Reuse one page for every place instead of opening a fresh context;
         # new contexts per request are a strong bot signal.
         page = session.new_page()
@@ -275,11 +285,13 @@ class SearchDiscovery:
             logger.debug("No website found after clicking business card")
             return None
 
+        address = self._find_address(body_text)
         return {
             "CompanyName": self._find_business_name(page, body_text),
             "Website": website,
             "Phone": self._find_phone(body_text),
-            "Location": self._find_address(body_text),
+            "Location": address,
+            **extract_address_components(address, country),
             "GoogleRating": self._find_rating(body_text),
             "GoogleReviewCount": self._find_review_count(body_text),
         }

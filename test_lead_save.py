@@ -18,6 +18,10 @@ SAMPLE = {
     "CompanyName": "Sentinel Couriers Pvt Ltd",
     "Website": "https://sentinel-couriers.example",
     "Headquarters": "Gurugram, Haryana",
+    "Country": "India",
+    "State": "Haryana",
+    "City": "Gurugram",
+    "Pincode": "122015",
     "CitiesServed": "Gurugram, Noida",
     "Industry": "courier companies in Gurugram India",
     "FleetSizePublic": "40",
@@ -56,6 +60,9 @@ with tempfile.TemporaryDirectory() as tmp:
     saved = repo.create_or_update(SAMPLE)
     check("returned a LeadId", bool(saved.get("LeadId")))
     check("kept the email", saved.get("Email") == SAMPLE["Email"])
+    check("kept location components", (
+        saved["Country"], saved["State"], saved["City"], saved["Pincode"]
+    ) == ("India", "Haryana", "Gurugram", "122015"))
 
     store = LeadStore()
     rows = list(csv.DictReader((Path(tmp) / "clientalio_leads.csv").open(encoding="utf-8")))

@@ -7,6 +7,10 @@ class LeadBase(BaseModel):
     CompanyName: str
     Website: HttpUrl
     Headquarters: Optional[str] = None
+    Country: Optional[str] = None
+    State: Optional[str] = None
+    City: Optional[str] = None
+    Pincode: Optional[str] = None
     CitiesServed: Optional[str] = None
     Industry: Optional[str] = None
     FleetSizePublic: Optional[str] = None

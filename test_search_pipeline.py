@@ -16,7 +16,7 @@ from backend.services.search_service import SearchService
 CARDS = [
     # Card already has a website and a phone.
     {"CompanyName": "Alpha Couriers", "Website": "https://alpha-couriers.example",
-     "Phone": "+91 98111 11111", "Location": "Pune, Maharashtra"},
+     "Phone": "+91 98111 11111", "Location": "Pune, Maharashtra 411001"},
     # Card with no website: enrichment supplies one.
     {"CompanyName": "Beta Logistics", "Website": "", "Phone": "+91 98111 22222",
      "Location": "Nashik, Maharashtra"},
@@ -64,12 +64,19 @@ with tempfile.TemporaryDirectory() as tmp:
     )()
     service.lead_repo = LeadRepository()
 
-    results = service.search_and_save("courier companies in Pune India", limit=10)
+    results = service.search_and_save(
+        "courier companies in Pune India", limit=10, country="India"
+    )
 
     check("saved both real leads", len(results) == 2)
     check("no-website lead was saved too",
           any(r.get("Website") == "https://beta-logistics.example" for r in results))
     check("all saves returned a LeadId", all(r.get("LeadId") for r in results))
+    alpha = next(r for r in results if r["CompanyName"] == "Alpha Couriers")
+    check("country comes from the requested search country", alpha["Country"] == "India")
+    check("state is parsed from the address", alpha["State"] == "Maharashtra")
+    check("city is parsed from the address", alpha["City"] == "Pune")
+    check("pincode is parsed from the address", alpha["Pincode"] == "411001")
 
     import csv as _csv
     rows = list(_csv.DictReader((Path(tmp) / "clientalio_leads.csv").open(encoding="utf-8")))

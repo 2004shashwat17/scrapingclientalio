@@ -4,7 +4,11 @@ from urllib.parse import urlparse
 
 from backend.crawlers.browser import BrowserSession
 from backend.crawlers.search_discovery import SearchDiscovery
-from backend.crawlers.utils import is_blacklisted_domain, parse_domain
+from backend.crawlers.utils import (
+    extract_address_components,
+    is_blacklisted_domain,
+    parse_domain,
+)
 from backend.repositories.lead_repository import LeadRepository
 from backend.services.enrichment_service import EnrichmentService
 from backend.services.company_qualification import qualify_dropproof_company
@@ -142,6 +146,11 @@ class SearchService:
                     continue
 
             lead["Headquarters"] = lead.get("Headquarters") or location
+            location_components = extract_address_components(
+                lead["Headquarters"], country=country
+            )
+            for field, value in location_components.items():
+                lead[field] = lead.get(field) or value
             if not lead.get("IsUseful", True):
                 # Too empty to be worth storing; the card told us nothing usable.
                 logger.info("Discarding unusable lead: %s", company_name or "(unnamed)")

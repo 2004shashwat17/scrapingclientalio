@@ -14,6 +14,7 @@ from backend.crawlers.contact_extraction import (
     select_contacts,
 )
 from backend.crawlers.utils import (
+    extract_address_components,
     extract_decision_maker,
     extract_location,
     find_page_urls,
@@ -111,6 +112,39 @@ class WebsiteCrawler:
                     if name:
                         return name.strip()
         return None
+
+    def _extract_json_ld_address(self, soup: BeautifulSoup) -> dict[str, str]:
+        for tag in soup.find_all("script", type="application/ld+json"):
+            try:
+                data = json.loads(tag.string or "{}")
+            except (TypeError, ValueError):
+                continue
+
+            pending = data if isinstance(data, list) else [data]
+            while pending:
+                item = pending.pop()
+                if isinstance(item, list):
+                    pending.extend(item)
+                    continue
+                if not isinstance(item, dict):
+                    continue
+                pending.extend(
+                    value for value in item.values()
+                    if isinstance(value, (dict, list))
+                )
+                address = item.get("address")
+                if not isinstance(address, dict):
+                    continue
+                country = address.get("addressCountry", "")
+                if isinstance(country, dict):
+                    country = country.get("name", "")
+                return {
+                    "Country": str(country or "").strip(),
+                    "State": str(address.get("addressRegion") or "").strip(),
+                    "City": str(address.get("addressLocality") or "").strip(),
+                    "Pincode": str(address.get("postalCode") or "").strip(),
+                }
+        return {}
 
     def _extract_open_graph_name(self, soup: BeautifulSoup) -> str | None:
         og_title = soup.find("meta", property="og:title")
@@ -303,6 +337,12 @@ class WebsiteCrawler:
         social_links = find_social_links(soup, website)
         company_name = self.extract_company_name(soup, website)
         location = extract_location(all_text)
+        address_components = extract_address_components(address or location)
+        structured_address = self._extract_json_ld_address(soup)
+        address_components = {
+            field: structured_address.get(field) or address_components[field]
+            for field in ("Country", "State", "City", "Pincode")
+        }
         cities_served = self._extract_cities_served(all_text)
         fleet_size_public = self._extract_fleet_size(all_text)
         employees = self._extract_employees(all_text)
@@ -330,6 +370,11 @@ class WebsiteCrawler:
                 decision_maker_name, designation = extract_decision_maker(all_text)
                 social_links = {**social_links, **find_social_links(rendered_soup, website)}
                 location = location or extract_location(all_text)
+                rendered_components = extract_address_components(address or location)
+                address_components = {
+                    field: address_components[field] or rendered_components[field]
+                    for field in ("Country", "State", "City", "Pincode")
+                }
                 decision_maker_name, designation = decision_maker_name or extract_decision_maker(all_text)
                 cities_served = cities_served or self._extract_cities_served(all_text)
                 fleet_size_public = fleet_size_public or self._extract_fleet_size(all_text)
@@ -362,6 +407,7 @@ class WebsiteCrawler:
             "CompanyName": company_name,
             "Website": website,
             "Headquarters": address or location,
+            **address_components,
             "CitiesServed": cities_served,
             "Industry": industry or "",
             "FleetSizePublic": fleet_size_public,

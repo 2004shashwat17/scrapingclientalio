@@ -6,6 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from backend.crawlers.search_discovery import SearchDiscovery, _looks_like_address
+from backend.crawlers.utils import extract_address_components
 
 ok = True
 
@@ -42,6 +43,20 @@ check("falls back to an address-shaped line",
 check("'Saved' rejected", not _looks_like_address("Saved"))
 check("'Directions' rejected", not _looks_like_address("Directions"))
 check("a real address accepted", _looks_like_address("12 MG Road, Pune 411001"))
+check(
+    "extracts city, state, and Indian pincode",
+    extract_address_components("Shop 12, Sector 18, Gurugram, Haryana 122015")
+    == {"Country": "India", "State": "Haryana", "City": "Gurugram", "Pincode": "122015"},
+)
+check(
+    "extracts city and state and keeps search country",
+    extract_address_components("New Delhi, Delhi 110008", "India")
+    == {"Country": "India", "State": "Delhi", "City": "New Delhi", "Pincode": "110008"},
+)
+check(
+    "detects India from an Indian state in the address",
+    extract_address_components("Pune, Maharashtra 411001")["Country"] == "India",
+)
 # Regressions caught on a live Maps run:
 check("rating '4.6' rejected", not _looks_like_address("4.6"))
 check("review count rejected", not _looks_like_address("1,234"))

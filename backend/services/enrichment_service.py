@@ -69,7 +69,8 @@ def company_name_matches(candidate: str, target: str) -> bool:
 
 
 LEAD_FIELDS = [
-    "CompanyName", "Website", "Headquarters", "CitiesServed", "Industry",
+    "CompanyName", "Website", "Headquarters", "Country", "State", "City", "Pincode",
+    "CitiesServed", "Industry",
     "FleetSizePublic", "Employees", "RevenuePublic", "DecisionMakers",
     "LinkedInURL", "Email", "Phone", "AllEmails", "AllPhones",
     "PhoneSource", "PhoneConfidence", "EmailSource", "EmailConfidence",
